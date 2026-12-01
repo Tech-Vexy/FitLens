@@ -1,0 +1,54 @@
+name: Transfer Android-Copilot signing secrets
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type TRANSFER_TO_ANDROID_COPILOT to confirm the one-time transfer
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  transfer:
+    if: github.repository == 'Tech-Vexy/FitLens' && inputs.confirm == 'TRANSFER_TO_ANDROID_COPILOT'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Transfer signing secrets without displaying their values
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.ANDROID_COPILOT_SECRETS_TOKEN }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$GH_TOKEN" ]; then
+            echo "Add the fine-grained token as FitLens secret ANDROID_COPILOT_SECRETS_TOKEN." >&2
+            exit 1
+          fi
+
+          for secret_name in \
+            ANDROID_KEYSTORE_BASE64 \
+            ANDROID_KEYSTORE_PASSWORD \
+            ANDROID_KEY_ALIAS \
+            ANDROID_KEY_PASSWORD; do
+            if [ -z "${!secret_name:-}" ]; then
+              echo "FitLens secret $secret_name is missing." >&2
+              exit 1
+            fi
+          done
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode >/dev/null
+
+          for secret_name in \
+            ANDROID_KEYSTORE_BASE64 \
+            ANDROID_KEYSTORE_PASSWORD \
+            ANDROID_KEY_ALIAS \
+            ANDROID_KEY_PASSWORD; do
+            printf '%s' "${!secret_name}" | gh secret set "$secret_name" --repo Tech-Vexy/Android-Copilot
+          done
